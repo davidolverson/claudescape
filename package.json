@@ -1,0 +1,14 @@
+{
+  "name": "claudescape",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "npm test -w @claudescape/core",
+    "typecheck": "tsc -p packages/core",
+    "dev": "npm run dev -w @claudescape/client",
+    "build": "npm run build -w @claudescape/client"
+  }
+}
