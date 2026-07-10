@@ -32,7 +32,7 @@ function isTile(v: unknown): v is { x: number; y: number } {
  */
 function isCommand(v: unknown): v is Command {
   if (typeof v !== 'object' || v === null) return false;
-  const c = v as { type?: unknown; tile?: unknown; nodeId?: unknown; slot?: unknown; itemId?: unknown; count?: unknown };
+  const c = v as { type?: unknown; tile?: unknown; nodeId?: unknown; slot?: unknown; itemId?: unknown; count?: unknown; god?: unknown };
   switch (c.type) {
     case 'moveTo': return isTile(c.tile);
     case 'interact': return typeof c.nodeId === 'number';
@@ -40,6 +40,11 @@ function isCommand(v: unknown): v is Command {
     case 'deposit': return c.slot === 'all' || typeof c.slot === 'number';
     case 'withdraw': return typeof c.itemId === 'string' && typeof c.count === 'number';
     case 'drop': return typeof c.slot === 'number';
+    // Pantheon Update (v1.1) faction commands.
+    case 'openShrine': return typeof c.god === 'string';
+    case 'worship': return true;
+    case 'offer': return typeof c.slot === 'number';
+    case 'offerAll': return true;
     default: return false;
   }
 }

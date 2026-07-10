@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EMBERBROOK, type Command } from '@claudescape/core';
+import { EMBERBROOK, type Command, type GameState } from '@claudescape/core';
 import { createFollowCamera } from './camera';
 import { attachInput } from './input';
 import { createGameScene } from './scene';
@@ -115,5 +115,5 @@ window.__cs = {
     v.project(followCam.camera);
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   },
-  state: () => state,
+  state: () => sim.state,
 };

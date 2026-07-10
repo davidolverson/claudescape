@@ -51,6 +51,16 @@ describe('protocol', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'withdraw', itemId: 'greenoak_timber', count: 5 } }), 4096).ok).toBe(true);
   });
 
+  it('accepts Pantheon Update faction commands', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'openShrine', god: 'vaelor' } }), 4096).ok).toBe(true);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'worship' } }), 4096).ok).toBe(true);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'offer', slot: 3 } }), 4096).ok).toBe(true);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'offerAll' } }), 4096).ok).toBe(true);
+    // still validates payloads
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'openShrine' } }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'offer' } }), 4096).ok).toBe(false);
+  });
+
   it('rejects a non-file-safe sessionId in hello', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'hello', protocol: 1, sessionId: 'a.b.c' }), 4096).ok).toBe(false);
     expect(parseClientMsg(JSON.stringify({ t: 'hello', protocol: 1, sessionId: '../etc' }), 4096).ok).toBe(false);
