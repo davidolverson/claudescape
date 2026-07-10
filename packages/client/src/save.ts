@@ -17,3 +17,14 @@ export function loadSave(): { state: GameState | null; hadStaleSave: boolean } {
 export function saveNow(state: GameState): void {
   localStorage.setItem(KEY, serialize(state));
 }
+
+const SESSION_KEY = 'claudescape-session';
+
+/** The server-issued session token, used to resume the same world on reconnect. */
+export function loadSessionId(): string | undefined {
+  return localStorage.getItem(SESSION_KEY) ?? undefined;
+}
+
+export function saveSessionId(id: string): void {
+  localStorage.setItem(SESSION_KEY, id);
+}

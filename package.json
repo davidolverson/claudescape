@@ -6,9 +6,10 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "npm test -w @claudescape/core",
-    "typecheck": "tsc -p packages/core && tsc -p packages/client",
+    "test": "npm test -w @claudescape/core && npm test -w @claudescape/server && npm test -w @claudescape/client",
+    "typecheck": "tsc -p packages/core && tsc -p packages/server && tsc -p packages/client",
     "dev": "npm run dev -w @claudescape/client",
+    "dev:server": "npm run dev -w @claudescape/server",
     "build": "npm run build -w @claudescape/client"
   }
 }
