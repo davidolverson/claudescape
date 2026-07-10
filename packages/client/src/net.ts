@@ -6,6 +6,9 @@ const PROTOCOL = 1;
 const MAX_BACKOFF_MS = 8_000;
 /** ws close code the server uses to reject a client it will never accept (protocol skew). */
 const FATAL_CLOSE = 4001;
+/** WebSocket.OPEN — hardcoded (spec-guaranteed 1) so we don't touch a global that
+ *  the test runner's Node may not define. */
+const WS_OPEN = 1;
 
 /** Structural guard for a server snapshot before we trust it as render state. */
 function isValidState(v: unknown): v is GameState {
@@ -71,7 +74,7 @@ export class NetSim implements Sim {
   alpha(): number { return this._alpha; }
 
   private sendOrQueue(raw: string): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(raw);
+    if (this.ws && this.ws.readyState === WS_OPEN) this.ws.send(raw);
     else this.outbox.push(raw);
   }
 
