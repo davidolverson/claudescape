@@ -7,7 +7,7 @@
   ],
   "scripts": {
     "test": "npm test -w @claudescape/core",
-    "typecheck": "tsc -p packages/core",
+    "typecheck": "tsc -p packages/core && tsc -p packages/client",
     "dev": "npm run dev -w @claudescape/client",
     "build": "npm run build -w @claudescape/client"
   }
