@@ -33,4 +33,17 @@ describe('RoomManager', () => {
     const resumed = await mgr.acquire(sid);
     expect(resumed.state.tick).toBeGreaterThanOrEqual(25);
   });
+
+  it('does not evict a room re-acquired past the idle cutoff', async () => {
+    let now = 0;
+    const mgr = new RoomManager({ dataDir, now: () => now });
+    const room = await mgr.acquire(undefined);
+    const sid = room.sessionId;
+    mgr.release(sid);
+    now += 10 * 60_000; // past the idle window
+    // Player reconnects before eviction runs -> idleSince reset to null.
+    await mgr.acquire(sid);
+    await mgr.evictIdle();
+    expect(mgr.liveCount).toBe(1); // live session survived the eviction pass
+  });
 });

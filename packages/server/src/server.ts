@@ -18,7 +18,9 @@ export function startServer(opts?: { port?: number; dataDir?: string }): Running
     if (req.url === '/health') { res.writeHead(200).end('ok'); return; }
     res.writeHead(426).end('websocket only');
   });
-  const wss = new WebSocketServer({ server: http });
+  // Reject oversized frames at the transport layer (close 1009) before ws buffers
+  // the whole payload — the app-layer cap in parseClientMsg is defense-in-depth.
+  const wss = new WebSocketServer({ server: http, maxPayload: CONFIG.MAX_FRAME_BYTES });
   const connections = new Set<Connection>();
 
   wss.on('connection', (ws: WebSocket) => {
@@ -29,17 +31,25 @@ export function startServer(opts?: { port?: number; dataDir?: string }): Running
     };
     const cx = new Connection(sock, manager);
     connections.add(cx);
-    ws.on('message', (data) => { void cx.handleRaw(data.toString()); });
+    // Serialize per-connection frame handling so hello's async room acquisition
+    // completes (and _room is set) before any following command frame is processed;
+    // otherwise a command coalesced with hello would be dropped as `no_room`.
+    let handling: Promise<void> = Promise.resolve();
+    ws.on('message', (data) => {
+      handling = handling.then(() => cx.handleRaw(data.toString())).catch((e) => console.error('handleRaw:', e));
+    });
     ws.on('close', () => { cx.onClose(); connections.delete(cx); });
     ws.on('error', () => { /* ignore; close will follow */ });
   });
 
-  // One shared clock drives every room, then pushes snapshots.
+  // One shared clock drives every room, then pushes snapshots. Persistence is
+  // fire-and-forget but self-guarded (RoomManager.ioBusy) and .catch-ed so a
+  // disk error can never become a process-killing unhandled rejection.
   const clock = setInterval(() => {
     manager.tickAll();
     for (const cx of connections) cx.pushSnapshot();
-    void manager.persistDue();
-    void manager.evictIdle();
+    manager.persistDue().catch((e) => console.error('persistDue:', e));
+    manager.evictIdle().catch((e) => console.error('evictIdle:', e));
   }, CONFIG.TICK_MS);
 
   let boundPort = 0;

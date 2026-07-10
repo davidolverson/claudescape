@@ -41,6 +41,18 @@ describe('Connection', () => {
     expect(JSON.parse(sent[sent.length - 1]!).t).toBe('error');
   });
 
+  it('rejects a second hello and does not orphan a room', async () => {
+    const manager = new RoomManager({ dataDir: await mkdtemp(join(tmpdir(), 'cscape-cx5-')) });
+    const { sock, sent } = fakeSocket();
+    const cx = new Connection(sock, manager);
+    await cx.handleRaw(JSON.stringify({ t: 'hello', protocol: 1 }));
+    const firstRoom = cx.room;
+    await cx.handleRaw(JSON.stringify({ t: 'hello', protocol: 1, sessionId: 'aaaaaaaa' }));
+    expect(cx.room).toBe(firstRoom); // still the original room
+    expect(manager.liveCount).toBe(1); // no orphaned second room
+    expect(JSON.parse(sent[sent.length - 1]!).t).toBe('error');
+  });
+
   it('closes on protocol mismatch', async () => {
     const manager = new RoomManager({ dataDir: await mkdtemp(join(tmpdir(), 'cscape-cx4-')) });
     const { sock } = fakeSocket();

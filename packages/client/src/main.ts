@@ -14,9 +14,15 @@ import { loadSave, loadSessionId, saveNow, saveSessionId } from './save';
 const params = new URLSearchParams(location.search);
 const serverUrl = params.get('server') ?? import.meta.env.VITE_SERVER_URL;
 
+let statusToast: ((msg: string) => void) | null = null;
 let staleToast = false;
 const sim: Sim = serverUrl
-  ? new NetSim(serverUrl, { sessionId: loadSessionId(), onSession: saveSessionId })
+  ? new NetSim(serverUrl, {
+      sessionId: loadSessionId(),
+      onSession: saveSessionId,
+      onStatus: (s, detail) =>
+        statusToast?.(s === 'open' ? 'Connected to server.' : detail ?? 'Disconnected — reconnecting…'),
+    })
   : (() => {
       const loaded = loadSave();
       staleToast = loaded.hadStaleSave;
@@ -37,7 +43,8 @@ attachInput(renderer.domElement, followCam.camera, gameScene, enqueue);
 const ui = initUI(enqueue);
 
 if (staleToast) ui.toast('Save was from an older world — fresh start!');
-if (serverUrl) ui.toast('Connected to server.');
+// Wire status toasts now that the UI exists; NetSim reports real open/close events.
+statusToast = (msg) => ui.toast(msg);
 
 window.addEventListener('resize', () => {
   followCam.handleResize();

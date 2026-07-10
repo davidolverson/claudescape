@@ -22,4 +22,33 @@ describe('persistence', () => {
   it('returns null for an unknown session', async () => {
     expect(await loadState(dir, 'nope')).toBeNull();
   });
+
+  it('never corrupts the file under overlapping saves of one session (unique tmp + rename retry)', async () => {
+    let s = createInitialState(555);
+    const saves: Promise<void>[] = [];
+    for (let i = 0; i < 8; i++) { s = tick(s, []); saves.push(saveState(dir, 'concurrent', s)); }
+    // Unique tmp + retrying rename means no save escapes as a rejection and the
+    // final file is always a complete state, never a half-written one.
+    const results = await Promise.allSettled(saves);
+    expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+    const loaded = await loadState(dir, 'concurrent');
+    expect(loaded).not.toBeNull();
+    expect(loaded!.tick).toBeGreaterThan(0);
+  });
+
+  it('sequential saves to one session are lossless (atomic replace)', async () => {
+    let s = createInitialState(42);
+    for (let i = 0; i < 5; i++) { s = tick(s, []); await saveState(dir, 'seq', s); }
+    const loaded = await loadState(dir, 'seq');
+    expect(loaded!.tick).toBe(s.tick);
+  });
+
+  it('backs up an unparseable save instead of returning it', async () => {
+    const { writeFile, readdir } = await import('node:fs/promises');
+    const { join: pathJoin } = await import('node:path');
+    await writeFile(pathJoin(dir, 'busted.json'), '{ not valid json', 'utf8');
+    expect(await loadState(dir, 'busted')).toBeNull();
+    const files = await readdir(dir);
+    expect(files.some((f) => f.startsWith('busted.json.corrupt-'))).toBe(true);
+  });
 });

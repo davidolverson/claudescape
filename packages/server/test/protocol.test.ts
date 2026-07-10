@@ -34,6 +34,31 @@ describe('protocol', () => {
     expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: 42 }), 4096).ok).toBe(false);
   });
 
+  it('rejects structurally-valid commands with a missing/invalid payload', () => {
+    // The crasher: {type:'moveTo'} with no tile passed the old type-only check
+    // and threw inside core tick(). Payload validation must reject it.
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'moveTo' } }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'moveTo', tile: { x: 1 } } }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'interact' } }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'withdraw', itemId: 'x' } }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'drop' } }), 4096).ok).toBe(false);
+  });
+
+  it('accepts fully-formed payloads', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'moveTo', tile: { x: 3, y: 4 } } }), 4096).ok).toBe(true);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'interact', nodeId: 2 } }), 4096).ok).toBe(true);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'deposit', slot: 'all' } }), 4096).ok).toBe(true);
+    expect(parseClientMsg(JSON.stringify({ t: 'cmd', cmd: { type: 'withdraw', itemId: 'greenoak_timber', count: 5 } }), 4096).ok).toBe(true);
+  });
+
+  it('rejects a non-file-safe sessionId in hello', () => {
+    expect(parseClientMsg(JSON.stringify({ t: 'hello', protocol: 1, sessionId: 'a.b.c' }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'hello', protocol: 1, sessionId: '../etc' }), 4096).ok).toBe(false);
+    expect(parseClientMsg(JSON.stringify({ t: 'hello', protocol: 1, sessionId: '' }), 4096).ok).toBe(false);
+    // A real server-issued uuid is accepted.
+    expect(parseClientMsg(JSON.stringify({ t: 'hello', protocol: 1, sessionId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' }), 4096).ok).toBe(true);
+  });
+
   it('encodes a snapshot round-trip', () => {
     const msg: ServerMsg = { t: 'snapshot', tick: 3, state: { schemaVersion: 1 } as never };
     expect(JSON.parse(encode(msg))).toEqual(msg);

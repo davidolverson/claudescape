@@ -11,17 +11,42 @@ export interface ErrorMsg { t: 'error'; code: string; message: string }
 export interface PongMsg { t: 'pong' }
 export type ServerMsg = HelloServer | SnapshotMsg | ErrorMsg | PongMsg;
 
-const COMMAND_TYPES = new Set(['moveTo', 'interact', 'openBank', 'deposit', 'withdraw', 'drop']);
+/**
+ * File-safe session token shape. Enforced at the protocol boundary so the
+ * in-memory room key and the on-disk filename are always identical — no
+ * many-to-one sanitization collisions (see persistence.fileFor).
+ */
+export const SESSION_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
+function isTile(v: unknown): v is { x: number; y: number } {
+  return typeof v === 'object' && v !== null
+    && typeof (v as { x?: unknown }).x === 'number'
+    && typeof (v as { y?: unknown }).y === 'number';
+}
+
+/**
+ * Validate a command's full payload — not just the `type` discriminant.
+ * The core reducer trusts its Command inputs (e.g. `moveTo` dereferences
+ * `cmd.tile`), so a structurally-invalid command would throw inside the tick
+ * loop. Rejecting here keeps malformed input off the buffer entirely.
+ */
 function isCommand(v: unknown): v is Command {
   if (typeof v !== 'object' || v === null) return false;
-  const type = (v as { type?: unknown }).type;
-  return typeof type === 'string' && COMMAND_TYPES.has(type);
+  const c = v as { type?: unknown; tile?: unknown; nodeId?: unknown; slot?: unknown; itemId?: unknown; count?: unknown };
+  switch (c.type) {
+    case 'moveTo': return isTile(c.tile);
+    case 'interact': return typeof c.nodeId === 'number';
+    case 'openBank': return true;
+    case 'deposit': return c.slot === 'all' || typeof c.slot === 'number';
+    case 'withdraw': return typeof c.itemId === 'string' && typeof c.count === 'number';
+    case 'drop': return typeof c.slot === 'number';
+    default: return false;
+  }
 }
 
 type ParseResult = { ok: true; msg: ClientMsg } | { ok: false; code: string; message: string };
 
-/** Node-free, never throws. Structural validation only — `tick()` tolerates any well-typed Command. */
+/** Node-free, never throws. Full structural validation of untrusted client input. */
 export function parseClientMsg(raw: string, maxBytes: number): ParseResult {
   if (raw.length > maxBytes) return { ok: false, code: 'too_large', message: 'frame exceeds size cap' };
   let parsed: unknown;
@@ -32,7 +57,9 @@ export function parseClientMsg(raw: string, maxBytes: number): ParseResult {
     const p = (parsed as HelloClient).protocol;
     if (typeof p !== 'number') return { ok: false, code: 'bad_hello', message: 'missing protocol' };
     const sid = (parsed as HelloClient).sessionId;
-    if (sid !== undefined && typeof sid !== 'string') return { ok: false, code: 'bad_hello', message: 'bad sessionId' };
+    if (sid !== undefined && (typeof sid !== 'string' || !SESSION_ID_RE.test(sid))) {
+      return { ok: false, code: 'bad_hello', message: 'bad sessionId' };
+    }
     return { ok: true, msg: { t: 'hello', protocol: p, ...(sid !== undefined ? { sessionId: sid } : {}) } };
   }
   if (t === 'cmd') {

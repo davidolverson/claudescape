@@ -34,6 +34,12 @@ export class Connection {
   }
 
   async onHello(msg: HelloClient): Promise<void> {
+    if (this._room) {
+      // A socket joins exactly one room; re-hello would orphan the prior room
+      // (never released, never evicted) — an unbounded-room DoS vector.
+      this.fail('already_hello', 'already joined a room');
+      return;
+    }
     if (msg.protocol !== CONFIG.PROTOCOL) {
       this.fail('protocol', `server speaks protocol ${CONFIG.PROTOCOL}`);
       this.socket.close(4001);
