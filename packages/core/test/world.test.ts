@@ -61,6 +61,15 @@ describe('Emberbrook Grove', () => {
     expect(w.anchors.length).toBeGreaterThanOrEqual(6);
   });
 
+  it('has one shrine per god, each blocked with a walkable neighbor', () => {
+    const gods = w.shrines.map((s) => s.god).sort();
+    expect(gods).toEqual(['drumgar', 'maris', 'vaelor']);
+    for (const shrine of w.shrines) {
+      expect(isWalkable(w, shrine.tile)).toBe(false);
+      expect(hasWalkableNeighbor(w, shrine.tile), `shrine ${shrine.god}`).toBe(true);
+    }
+  });
+
   it('every node, anchor and the bank are reachable from an adjacent tile', () => {
     for (const spawn of w.nodeSpawns) {
       expect(hasWalkableNeighbor(w, spawn.tile), `node ${spawn.kind}@${spawn.tile.x},${spawn.tile.y}`).toBe(true);

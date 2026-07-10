@@ -15,7 +15,7 @@ function makeWorld(rows: string[]): WorldMap {
   return {
     width, height, walkable,
     terrain: new Array(width * height).fill('grass'),
-    nodeSpawns: [], anchors: [],
+    nodeSpawns: [], anchors: [], shrines: [],
     bankTile: { x: 0, y: 0 }, spawnTile: { x: 0, y: 0 }, campfireTile: { x: 0, y: 0 },
   };
 }

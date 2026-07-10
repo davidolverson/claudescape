@@ -45,6 +45,29 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; color: #e8e2d0; }
 }
 #log .line.latest { color: #fff; }
 
+/* Faction panel */
+#faction-panel.hidden { display: none; }
+#faction-panel .god { font-weight: 700; color: #f5c542; font-size: 14px; }
+#faction-panel .rank { font-size: 12px; color: #cfc6ad; margin-top: 2px; }
+#faction-panel .repbar { height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; margin: 6px 0; overflow: hidden; }
+#faction-panel .repbar > div { height: 100%; border-radius: 3px; background: #f5c542; }
+#faction-panel .task { font-size: 11px; color: #b9ae90; line-height: 1.4; }
+
+/* Shrine modal */
+#shrine-modal {
+  position: fixed; inset: 0; display: flex;
+  align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+#shrine-modal.hidden { display: none; }
+.shrine-inner { width: 420px; }
+.shrine-inner h2 { font-size: 17px; margin-bottom: 6px; }
+.shrine-inner p { font-size: 12px; color: #cfc6ad; margin-bottom: 10px; line-height: 1.5; }
+#shrine-status { font-size: 12px; color: #e8e2d0; margin-bottom: 10px; line-height: 1.6; }
+.shrine-actions { display: flex; align-items: center; gap: 10px; }
+.shrine-actions .hint { font-size: 11px; color: #8d8368; }
+.hidden { display: none; }
+
 /* Bank modal */
 #bank-modal {
   position: fixed; inset: 0; display: flex;

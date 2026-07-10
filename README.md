@@ -17,6 +17,7 @@ Open http://localhost:5173 — click to move, click a tree/rock/fishing spot to 
 
 - **Emberbrook Grove** — a 64×64 riverside zone with a campfire hub and bank chest
 - **Three gathering skills**: Forestry (trees), Prospecting (rock outcrops), Angling (fishing spots that wander the river)
+- **The Pantheon** — pledge to Vaelor, Drumgar, or Maris at their shrines; earn reputation through divine offerings and tasks, climb Initiate → Exalted, unlock god perks (double yield, tree-sparing grace, gather favor)
 - XP curve, levels 1–50, level-up fanfare
 - 24-slot inventory + stacking bank
 - Resource depletion & respawn on game ticks

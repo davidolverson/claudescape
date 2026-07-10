@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { NODE_KINDS, type GameState, type WorldMap } from '@claudescape/core';
+import { NODE_KINDS, type GameState, type GodId, type WorldMap } from '@claudescape/core';
 import {
-  buildBankChest, buildCampfire, buildDepletedMesh, buildNodeMesh, buildPlayer, PALETTE,
+  buildBankChest, buildCampfire, buildDepletedMesh, buildNodeMesh, buildPlayer, buildShrine, PALETTE,
 } from './assets';
 
 export interface GameScene {
@@ -12,6 +12,8 @@ export interface GameScene {
   /** nodeId → group; group.userData.nodeId is set for picking. */
   nodeGroups: Map<number, THREE.Group>;
   bankMesh: THREE.Object3D;
+  /** godId → shrine group; group.userData.shrine is set for picking. */
+  shrineMeshes: Map<GodId, THREE.Object3D>;
   /** Sync node visuals + positions with a fresh core state. */
   syncNodes(state: GameState): void;
   /** Per-frame cosmetic animation (fishing ring bob, flame flicker). */
@@ -87,6 +89,16 @@ export function createGameScene(world: WorldMap, initial: GameState): GameScene 
   campfire.position.set(world.campfireTile.x, 0, world.campfireTile.y);
   scene.add(campfire);
 
+  const shrineMeshes = new Map<GodId, THREE.Object3D>();
+  for (const shrine of world.shrines) {
+    const mesh = buildShrine(shrine.god);
+    mesh.position.set(shrine.tile.x, 0, shrine.tile.y);
+    mesh.userData = { shrine: shrine.god };
+    mesh.traverse((o) => (o.userData = { shrine: shrine.god }));
+    shrineMeshes.set(shrine.god, mesh);
+    scene.add(mesh);
+  }
+
   // --- Nodes -------------------------------------------------------------
   const nodeGroups = new Map<number, THREE.Group>();
   for (const node of initial.nodes) {
@@ -131,10 +143,20 @@ export function createGameScene(world: WorldMap, initial: GameState): GameScene 
       if (o.name === 'bob') bobbers.push(o);
     });
   }
+  const crystals: THREE.Object3D[] = [];
+  for (const mesh of shrineMeshes.values()) {
+    mesh.traverse((o) => {
+      if (o.name === 'crystal') crystals.push(o);
+    });
+  }
   function animate(elapsedMs: number): void {
     const s = 1 + 0.12 * Math.sin(elapsedMs / 300);
     for (const bob of bobbers) bob.scale.set(s, s, 1);
+    for (const crystal of crystals) {
+      crystal.rotation.y = elapsedMs / 900;
+      crystal.position.y = 2.05 + 0.08 * Math.sin(elapsedMs / 500);
+    }
   }
 
-  return { scene, playerMesh, groundPickPlane, nodeGroups, bankMesh, syncNodes, animate };
+  return { scene, playerMesh, groundPickPlane, nodeGroups, bankMesh, shrineMeshes, syncNodes, animate };
 }

@@ -1,5 +1,6 @@
 import {
-  ITEMS, NODE_KINDS, SKILL_NAMES, xpToReach, levelForXp, MAX_LEVEL,
+  FACTION_RANKS, GODS, godTasks, ITEMS, rankForRep, SKILL_NAMES,
+  xpToReach, levelForXp, MAX_LEVEL,
   type Command, type GameState, type ItemId, type SkillId,
 } from '@claudescape/core';
 
@@ -32,15 +33,25 @@ export interface UI {
 
 export function initUI(enqueue: (cmd: Command) => void): UI {
   const skillsPanel = document.getElementById('skills-panel')!;
+  const factionPanel = document.getElementById('faction-panel')!;
   const invPanel = document.getElementById('inv-panel')!;
   const log = document.getElementById('log')!;
   const bankModal = document.getElementById('bank-modal')!;
   const bankGrid = document.getElementById('bank-grid')!;
   const depositAll = document.getElementById('deposit-all')!;
+  const shrineModal = document.getElementById('shrine-modal')!;
+  const shrineTitle = document.getElementById('shrine-title')!;
+  const shrineBlurb = document.getElementById('shrine-blurb')!;
+  const shrineStatus = document.getElementById('shrine-status')!;
+  const worshipBtn = document.getElementById('worship-btn')!;
+  const offerAllBtn = document.getElementById('offer-all')!;
+  const shrineHint = document.getElementById('shrine-hint')!;
   const toastEl = document.getElementById('toast')!;
   const floaters = document.getElementById('floaters')!;
 
   depositAll.addEventListener('click', () => enqueue({ type: 'deposit', slot: 'all' }));
+  worshipBtn.addEventListener('click', () => enqueue({ type: 'worship' }));
+  offerAllBtn.addEventListener('click', () => enqueue({ type: 'offerAll' }));
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   function toast(text: string): void {
@@ -65,7 +76,11 @@ export function initUI(enqueue: (cmd: Command) => void): UI {
   }
 
   function renderInventory(state: GameState): void {
-    const bankOpen = state.player.action?.type === 'bank' && state.player.action.open;
+    const action = state.player.action;
+    const bankOpen = action?.type === 'bank' && action.open;
+    const shrineOpen =
+      action?.type === 'shrine' && action.open && state.player.faction?.god === action.god;
+    const verb = shrineOpen ? 'offer' : bankOpen ? 'deposit' : 'drop';
     invPanel.innerHTML = '';
     state.player.inventory.forEach((itemId, slot) => {
       const cell = document.createElement('div');
@@ -73,13 +88,60 @@ export function initUI(enqueue: (cmd: Command) => void): UI {
       if (itemId) {
         cell.style.background = ITEM_COLORS[itemId];
         cell.textContent = abbr(itemId);
-        cell.title = `${ITEMS[itemId].name} — click to ${bankOpen ? 'deposit' : 'drop'}`;
+        cell.title = `${ITEMS[itemId].name} — click to ${verb}`;
         cell.addEventListener('click', () =>
-          enqueue(bankOpen ? { type: 'deposit', slot } : { type: 'drop', slot }),
+          enqueue(
+            shrineOpen ? { type: 'offer', slot } : bankOpen ? { type: 'deposit', slot } : { type: 'drop', slot },
+          ),
         );
       }
       invPanel.appendChild(cell);
     });
+  }
+
+  function renderFaction(state: GameState): void {
+    const faction = state.player.faction;
+    factionPanel.classList.toggle('hidden', faction === null);
+    if (!faction) return;
+    const god = GODS[faction.god];
+    const rankIdx = rankForRep(faction.rep);
+    const rank = FACTION_RANKS[rankIdx]!;
+    const next = FACTION_RANKS[rankIdx + 1];
+    const pct = next
+      ? Math.min(100, Math.round(((faction.rep - rank.reputation) / (next.reputation - rank.reputation)) * 100))
+      : 100;
+    const task = godTasks(faction.god)[faction.taskIndex]!;
+    factionPanel.innerHTML = `
+      <div class="god">${god.name} ${god.title}</div>
+      <div class="rank">${rank.name} · ${faction.rep} rep${next ? ` · ${next.reputation - faction.rep} to ${next.name}` : ' · max rank'}</div>
+      <div class="repbar"><div style="width:${pct}%"></div></div>
+      <div class="task">Task: ${task.count} × ${ITEMS[task.itemId].name} (${faction.taskProgress}/${task.count}) → +${task.rep} rep</div>`;
+  }
+
+  function renderShrine(state: GameState): void {
+    const action = state.player.action;
+    const open = action?.type === 'shrine' && action.open;
+    shrineModal.classList.toggle('hidden', !open);
+    if (!open) return;
+    const god = GODS[action.god];
+    const faction = state.player.faction;
+    shrineTitle.textContent = `Shrine of ${god.name}, ${god.title}`;
+    shrineBlurb.textContent = god.blurb;
+    const isMember = faction?.god === god.id;
+    if (isMember) {
+      const rankIdx = rankForRep(faction!.rep);
+      shrineStatus.innerHTML =
+        `Rank: <b>${FACTION_RANKS[rankIdx]!.name}</b> · ${faction!.rep} reputation<br>` +
+        `${god.perkName}: ${god.perkDesc.toLowerCase()}`;
+      shrineHint.textContent = 'click pack items to offer them';
+    } else {
+      shrineStatus.innerHTML =
+        `Domain: ${god.domain}<br>Perk: <b>${god.perkName}</b> — ${god.perkDesc.toLowerCase()}` +
+        (faction ? `<br>⚠ Worshipping ${god.name} forsakes ${GODS[faction.god].name} — reputation resets.` : '');
+      shrineHint.textContent = '';
+    }
+    worshipBtn.classList.toggle('hidden', isMember);
+    offerAllBtn.classList.toggle('hidden', !isMember);
   }
 
   function renderBank(state: GameState): void {
@@ -132,8 +194,10 @@ export function initUI(enqueue: (cmd: Command) => void): UI {
 
   function render(state: GameState, playerScreen: { x: number; y: number }): void {
     renderSkills(state);
+    renderFaction(state);
     renderInventory(state);
     renderBank(state);
+    renderShrine(state);
     for (const event of state.events) {
       switch (event.type) {
         case 'message':
@@ -144,6 +208,12 @@ export function initUI(enqueue: (cmd: Command) => void): UI {
           break;
         case 'levelUp':
           toast(`${SKILL_NAMES[event.skill]} level ${event.level}!`);
+          break;
+        case 'rep':
+          spawnFloater(`+${event.amount} rep`, { x: playerScreen.x, y: playerScreen.y - 20 }, '#f5c542');
+          break;
+        case 'rankUp':
+          toast(`Risen to ${event.rank}!`);
           break;
         case 'item':
           break; // inventory panel already shows it
