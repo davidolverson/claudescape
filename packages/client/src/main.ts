@@ -101,3 +101,22 @@ document.addEventListener('visibilitychange', () => {
 });
 
 requestAnimationFrame(frame);
+
+// Dev/test hook: project a tile to screen pixels through the live camera, and
+// snapshot the current sim state. Used by automated browser verification.
+declare global {
+  interface Window {
+    __cs: {
+      project(x: number, y: number): { x: number; y: number };
+      state(): GameState;
+    };
+  }
+}
+window.__cs = {
+  project(x: number, y: number) {
+    const v = new THREE.Vector3(x, 0.5, y);
+    v.project(followCam.camera);
+    return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
+  },
+  state: () => state,
+};

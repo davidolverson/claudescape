@@ -1,4 +1,5 @@
 import type { Bank } from './bank';
+import type { GodId } from './gods';
 import type { Inventory } from './inventory';
 import type { ItemId } from './items';
 import type { NodeKindId, SkillId } from './nodes';
@@ -9,7 +10,16 @@ export type { Tile };
 export type PlayerAction =
   | { type: 'gather'; nodeId: number }
   | { type: 'bank'; open: boolean }
+  | { type: 'shrine'; god: GodId; open: boolean }
   | null;
+
+export interface FactionState {
+  god: GodId;
+  rep: number;
+  taskIndex: number;
+  taskProgress: number;
+  tasksCompleted: number;
+}
 
 export interface NodeState {
   id: number;
@@ -29,6 +39,7 @@ export interface PlayerState {
   inventory: Inventory;
   bank: Bank;
   xp: Record<SkillId, number>;
+  faction: FactionState | null;
 }
 
 export type Command =
@@ -37,16 +48,22 @@ export type Command =
   | { type: 'openBank' }
   | { type: 'deposit'; slot: number | 'all' }
   | { type: 'withdraw'; itemId: ItemId; count: number }
-  | { type: 'drop'; slot: number };
+  | { type: 'drop'; slot: number }
+  | { type: 'openShrine'; god: GodId }
+  | { type: 'worship' }
+  | { type: 'offer'; slot: number }
+  | { type: 'offerAll' };
 
 export type GameEvent =
   | { type: 'message'; text: string }
   | { type: 'xp'; skill: SkillId; amount: number }
   | { type: 'levelUp'; skill: SkillId; level: number }
-  | { type: 'item'; itemId: ItemId };
+  | { type: 'item'; itemId: ItemId }
+  | { type: 'rep'; amount: number }
+  | { type: 'rankUp'; rank: string };
 
 export interface GameState {
-  schemaVersion: 1;
+  schemaVersion: 2;
   tick: number;
   rngState: number;
   player: PlayerState;

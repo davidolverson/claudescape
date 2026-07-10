@@ -1,3 +1,4 @@
+import { GODS, type GodId } from './gods';
 import { NODE_KINDS, type NodeKindId } from './nodes';
 
 export interface Tile {
@@ -17,6 +18,8 @@ export interface WorldMap {
   nodeSpawns: { kind: NodeKindId; tile: Tile }[];
   /** Fishing anchor tiles ('f'); angling nodes hop between these. */
   anchors: Tile[];
+  /** God shrine obelisks ('V'/'D'/'M'), blocked tiles. */
+  shrines: { god: GodId; tile: Tile }[];
   bankTile: Tile;
   spawnTile: Tile;
   campfireTile: Tile;
@@ -25,6 +28,11 @@ export interface WorldMap {
 const CHAR_TO_KIND = new Map<string, NodeKindId>();
 for (const kind of Object.values(NODE_KINDS)) {
   if (kind.mapChar !== null) CHAR_TO_KIND.set(kind.mapChar, kind.id);
+}
+
+const CHAR_TO_GOD = new Map<string, GodId>();
+for (const god of Object.values(GODS)) {
+  CHAR_TO_GOD.set(god.mapChar, god.id);
 }
 
 export function parseMap(ascii: string): WorldMap {
@@ -41,6 +49,7 @@ export function parseMap(ascii: string): WorldMap {
   const terrain: TerrainId[] = new Array(width * height).fill('grass');
   const nodeSpawns: WorldMap['nodeSpawns'] = [];
   const anchors: Tile[] = [];
+  const shrines: WorldMap['shrines'] = [];
   let bankTile: Tile | null = null;
   let spawnTile: Tile | null = null;
   let campfireTile: Tile | null = null;
@@ -86,10 +95,18 @@ export function parseMap(ascii: string): WorldMap {
           break;
         default: {
           const kind = CHAR_TO_KIND.get(ch);
-          if (!kind) throw new Error(`map: unknown char '${ch}' at ${x},${y}`);
-          nodeSpawns.push({ kind, tile: { x, y } });
-          terrain[i] = 'grass';
-          break;
+          if (kind) {
+            nodeSpawns.push({ kind, tile: { x, y } });
+            terrain[i] = 'grass';
+            break;
+          }
+          const god = CHAR_TO_GOD.get(ch);
+          if (god) {
+            shrines.push({ god, tile: { x, y } });
+            terrain[i] = 'grass';
+            break;
+          }
+          throw new Error(`map: unknown char '${ch}' at ${x},${y}`);
         }
       }
     }
@@ -99,7 +116,7 @@ export function parseMap(ascii: string): WorldMap {
   if (!bankTile) throw new Error('map: missing bank chest (B)');
   if (!campfireTile) throw new Error('map: missing campfire (F)');
 
-  return { width, height, walkable, terrain, nodeSpawns, anchors, bankTile, spawnTile, campfireTile };
+  return { width, height, walkable, terrain, nodeSpawns, anchors, shrines, bankTile, spawnTile, campfireTile };
 }
 
 export function tileIndex(world: { width: number }, tile: Tile): number {

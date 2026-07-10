@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { NodeKindId } from '@claudescape/core';
+import type { GodId, NodeKindId } from '@claudescape/core';
 
 /**
  * Asset pipeline: every visual slot has a procedural primitive builder.
@@ -77,6 +77,29 @@ function fishingRing(): THREE.Object3D {
   ring.position.y = 0.06;
   ring.name = 'bob'; // animated in scene.update
   g.add(ring);
+  return g;
+}
+
+export const GOD_COLORS: Record<GodId, number> = {
+  vaelor: 0x58c470,
+  drumgar: 0xc98a52,
+  maris: 0x4fb8d8,
+};
+
+/** Shrine obelisk: stone plinth + pillar + god-colored floating crystal. */
+export function buildShrine(god: GodId): THREE.Object3D {
+  const g = new THREE.Group();
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.9), mat(0x6e6a62));
+  plinth.position.y = 0.125;
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 1.5, 6), mat(0x8a857a));
+  pillar.position.y = 1.0;
+  const crystal = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.28, 0),
+    new THREE.MeshBasicMaterial({ color: GOD_COLORS[god] }),
+  );
+  crystal.position.y = 2.05;
+  crystal.name = 'crystal'; // animated in scene.update
+  g.add(plinth, pillar, crystal);
   return g;
 }
 

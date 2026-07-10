@@ -34,6 +34,24 @@ Gather success per tick: `clamp(300 + (level − req) × 15, 150, 900)` per-1000
 
 Fishing spots hop to a new river anchor every 100–200 ticks.
 
+## The Pantheon (v1.1)
+
+Three original gods, each aligned with a skill. Join one at their shrine obelisk in Emberbrook Grove; switching gods resets your standing.
+
+| God | Title | Shrine location | Aligned skill | Perk |
+|---|---|---|---|---|
+| **Vaelor** | the Verdant Warden | the grove | Forestry | *Verdant Grace* — chance trees survive your harvest |
+| **Drumgar** | the Deepfather | the cliff shelf | Prospecting | *Deepfather's Bounty* — chance of double ore |
+| **Maris** | the Tidecaller | the riverbank | Angling | *Tide's Gift* — chance of double fish |
+
+**Reputation ranks:** Initiate 0 → Devotee 500 → Zealot 2,000 → Champion 5,000 → Avatar 15,000 → Exalted 50,000.
+
+**Earning rep:** *Divine Offerings* — sacrifice items at your god's shrine (aligned tier 1/2/3 → 3/6/10 rep, anything else 1 rep) — and *Divine Tasks* — one active task rotating through your god's resource tiers (15/10/8 items → 60/90/120 rep), auto-assigned, level-gated deterministically.
+
+**Perk scaling** (rank index R = 0–5): aligned gather success +`R×10`‰, Verdant Grace `R×20`‰, double yield `R×25`‰. All rolls run through the in-state RNG in fixed order — determinism holds.
+
+*Deferred to the combat update:* faction wars, raids, trials, faction armor, prestige, offering caps.
+
 ## Inventory & bank
 
 - Pack: 24 slots, raw resources do **not** stack — the grind is the game.

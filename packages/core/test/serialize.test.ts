@@ -12,13 +12,13 @@ describe('serialization', () => {
 
   it('rejects a tampered schema version', () => {
     const s = createInitialState(99);
-    const json = serialize(s).replace('"schemaVersion":1', '"schemaVersion":2');
+    const json = serialize(s).replace('"schemaVersion":2', '"schemaVersion":1');
     expect(deserialize(json)).toBeNull();
   });
 
   it('rejects garbage', () => {
     expect(deserialize('not json at all')).toBeNull();
     expect(deserialize('42')).toBeNull();
-    expect(deserialize('{"schemaVersion":1}')).toBeNull();
+    expect(deserialize('{"schemaVersion":2}')).toBeNull();
   });
 });

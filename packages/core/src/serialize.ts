@@ -14,7 +14,7 @@ export function deserialize(json: string): GameState | null {
   }
   if (typeof parsed !== 'object' || parsed === null) return null;
   const s = parsed as Partial<GameState>;
-  if (s.schemaVersion !== 1) return null;
+  if (s.schemaVersion !== 2) return null;
   if (typeof s.tick !== 'number' || typeof s.rngState !== 'number') return null;
   if (!s.player || !Array.isArray(s.nodes) || !Array.isArray(s.player.inventory)) return null;
   return s as GameState;

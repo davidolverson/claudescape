@@ -11,8 +11,22 @@
 
     <div id="hud">
       <div id="skills-panel" class="panel"></div>
+      <div id="faction-panel" class="panel hidden"></div>
       <div id="inv-panel" class="panel"></div>
       <div id="log" class="panel"></div>
+    </div>
+
+    <div id="shrine-modal" class="hidden">
+      <div class="shrine-inner panel">
+        <h2 id="shrine-title"></h2>
+        <p id="shrine-blurb"></p>
+        <div id="shrine-status"></div>
+        <div class="shrine-actions">
+          <button id="worship-btn" class="hidden">Worship</button>
+          <button id="offer-all" class="hidden">Offer all</button>
+          <span class="hint" id="shrine-hint"></span>
+        </div>
+      </div>
     </div>
 
     <div id="bank-modal" class="hidden">

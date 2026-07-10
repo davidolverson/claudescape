@@ -18,6 +18,9 @@ function script(s: GameState, atTick: number): Command[] {
     case 130: return [{ type: 'deposit', slot: 'all' }];
     case 131: return [{ type: 'withdraw', itemId: 'greenoak_timber', count: 2 }];
     case 135: return [{ type: 'interact', nodeId: dace.id }];
+    case 150: return [{ type: 'openShrine', god: 'vaelor' }];
+    case 175: return [{ type: 'worship' }];
+    case 180: return [{ type: 'offerAll' }];
     default: return [];
   }
 }
@@ -47,6 +50,7 @@ describe('determinism', () => {
       finalState.player.xp.forestry + finalState.player.xp.prospecting + finalState.player.xp.angling;
     expect(totalXp).toBeGreaterThan(0);
     expect(Object.keys(finalState.player.bank).length).toBeGreaterThan(0);
+    expect(finalState.player.faction?.god).toBe('vaelor');
   });
 
   it('resuming from a mid-run snapshot continues identically', () => {
