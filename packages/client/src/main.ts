@@ -1,50 +1,67 @@
 import * as THREE from 'three';
-import {
-  createInitialState, tick, EMBERBROOK,
-  type Command, type GameState,
-} from '@claudescape/core';
+import { EMBERBROOK, type Command, type GameState } from '@claudescape/core';
 import { createFollowCamera } from './camera';
 import { attachInput } from './input';
 import { createGameScene } from './scene';
 import { initUI } from './ui';
-import { loadSave, saveNow } from './save';
+import { NetSim } from './net';
+import { createLocalSim, type Sim } from './sim';
+import { loadSave, loadSessionId, saveNow, saveSessionId } from './save';
 
-const TICK_MS = 600;
-const MAX_CATCHUP_TICKS = 3;
-const AUTOSAVE_EVERY = 10;
+// --- Transport selection --------------------------------------------------
+// `?server=ws://host:port` (or VITE_SERVER_URL) → authoritative NetSim.
+// Otherwise the in-browser LocalSim (offline play, unchanged v1 behaviour).
+const params = new URLSearchParams(location.search);
+const serverUrl = params.get('server') ?? import.meta.env.VITE_SERVER_URL;
 
-// --- State ----------------------------------------------------------------
-const loaded = loadSave();
-let state: GameState =
-  loaded.state ??
-  createInitialState(crypto.getRandomValues(new Uint32Array(1))[0]!);
-let prevState: GameState = state;
-const pending: Command[] = [];
-const enqueue = (cmd: Command) => pending.push(cmd);
+let statusToast: ((msg: string) => void) | null = null;
+let staleToast = false;
+const sim: Sim = serverUrl
+  ? new NetSim(serverUrl, {
+      sessionId: loadSessionId(),
+      onSession: saveSessionId,
+      onStatus: (s, detail) =>
+        statusToast?.(s === 'open' ? 'Connected to server.' : detail ?? 'Disconnected — reconnecting…'),
+    })
+  : (() => {
+      const loaded = loadSave();
+      staleToast = loaded.hadStaleSave;
+      return createLocalSim(loaded.state, { onPersist: saveNow });
+    })();
 
-// --- Rendering --------------------------------------------------------------
+const enqueue = (cmd: Command) => sim.enqueue(cmd);
+
+// --- Rendering ------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 document.getElementById('app')!.appendChild(renderer.domElement);
 
-const gameScene = createGameScene(EMBERBROOK, state);
+const gameScene = createGameScene(EMBERBROOK, sim.state);
 const followCam = createFollowCamera(renderer.domElement);
 attachInput(renderer.domElement, followCam.camera, gameScene, enqueue);
 const ui = initUI(enqueue);
 
-if (loaded.hadStaleSave) ui.toast('Save was from an older world — fresh start!');
+if (staleToast) ui.toast('Save was from an older world — fresh start!');
+// Wire status toasts now that the UI exists; NetSim reports real open/close events.
+statusToast = (msg) => ui.toast(msg);
 
 window.addEventListener('resize', () => {
   followCam.handleResize();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// --- Helpers ----------------------------------------------------------------
+// State advanced (a tick boundary crossed): resync node meshes + HUD.
+sim.onTick(() => {
+  gameScene.syncNodes(sim.state);
+  ui.render(sim.state, playerScreenPos());
+});
+
+// --- Helpers --------------------------------------------------------------
 const playerWorldPos = new THREE.Vector3();
 function interpolatedPlayerPos(alpha: number): THREE.Vector3 {
-  const a = prevState.player.tile;
-  const b = state.player.tile;
+  const a = sim.prevState.player.tile;
+  const b = sim.state.player.tile;
   playerWorldPos.set(a.x + (b.x - a.x) * alpha, 0, a.y + (b.y - a.y) * alpha);
   return playerWorldPos;
 }
@@ -59,45 +76,25 @@ function playerScreenPos(): { x: number; y: number } {
   };
 }
 
-// --- Game loop ----------------------------------------------------------------
-let accumulator = 0;
-let lastTime = performance.now();
-let ticksSinceSave = 0;
-
+// --- Render loop (single RAF; the sim owns tick timing via pump) -----------
+sim.start();
 function frame(now: number): void {
   requestAnimationFrame(frame);
-  accumulator += now - lastTime;
-  lastTime = now;
-  accumulator = Math.min(accumulator, TICK_MS * MAX_CATCHUP_TICKS);
+  sim.pump(now);
 
-  let ticked = false;
-  while (accumulator >= TICK_MS) {
-    accumulator -= TICK_MS;
-    prevState = state;
-    state = tick(state, pending.splice(0));
-    ticked = true;
-    if (++ticksSinceSave >= AUTOSAVE_EVERY) {
-      saveNow(state);
-      ticksSinceSave = 0;
-    }
-  }
-
-  const alpha = Math.min(accumulator / TICK_MS, 1);
-  const pos = interpolatedPlayerPos(alpha);
+  const pos = interpolatedPlayerPos(sim.alpha());
   gameScene.playerMesh.position.copy(pos);
   followCam.follow(pos);
   gameScene.animate(now);
 
-  if (ticked) {
-    gameScene.syncNodes(state);
-    ui.render(state, playerScreenPos());
-  }
-
   renderer.render(gameScene.scene, followCam.camera);
 }
 
+// Ensure the HUD reflects initial state before the first tick.
+ui.render(sim.state, playerScreenPos());
+
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') saveNow(state);
+  if (document.visibilityState === 'hidden' && !serverUrl) saveNow(sim.state);
 });
 
 requestAnimationFrame(frame);
@@ -118,5 +115,5 @@ window.__cs = {
     v.project(followCam.camera);
     return { x: ((v.x + 1) / 2) * window.innerWidth, y: ((1 - v.y) / 2) * window.innerHeight };
   },
-  state: () => state,
+  state: () => sim.state,
 };

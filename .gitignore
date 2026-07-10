@@ -2,3 +2,9 @@ node_modules/
 dist/
 .DS_Store
 *.local
+
+# server runtime persistence (room snapshots)
+packages/server/data/
+packages/server/data*/
+data/
+data*/
